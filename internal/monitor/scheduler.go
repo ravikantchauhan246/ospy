@@ -58,6 +58,12 @@ func (s *Scheduler) runCheck() {
 	}
 }
 
+// UpdateWebsites dynamically updates the list of websites being monitored
+func (s *Scheduler) UpdateWebsites(websites []Website) {
+	s.websites = websites
+	log.Printf("Updated monitoring list to %d websites", len(websites))
+}
+
 // Stop stops the scheduler
 func (s *Scheduler) Stop() {
 	if s.ticker != nil {

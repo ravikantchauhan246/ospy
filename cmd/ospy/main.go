@@ -192,12 +192,50 @@ func main() {
 	}()
 	// Start monitoring
 	mon.Start()
+	
+	// Create reload function
+	reloadConfig := func() error {
+		// Reload configuration from file
+		newCfg, err := config.Load(*configPath)
+		if err != nil {
+			return fmt.Errorf("failed to reload config: %w", err)
+		}
+		
+		if err := newCfg.Validate(); err != nil {
+			return fmt.Errorf("invalid configuration: %w", err)
+		}
+		
+		// Convert config websites to monitor websites
+		newWebsites := make([]monitor.Website, len(newCfg.Websites))
+		for i, w := range newCfg.Websites {
+			newWebsites[i] = monitor.Website{
+				Name:           w.Name,
+				URL:            w.URL,
+				Method:         w.Method,
+				Headers:        w.Headers,
+				ExpectedStatus: w.ExpectedStatus,
+				CheckContent:   w.CheckContent,
+				Timeout:        w.Timeout,
+			}
+		}
+		
+		// Update the monitor with new websites
+		mon.UpdateWebsites(newWebsites)
+		
+		// Update the config reference
+		cfg = newCfg
+		
+		log.Printf("✅ Configuration reloaded: %d websites", len(newWebsites))
+		return nil
+	}
+	
 	// Start web server if enabled
 	if cfg.Web.Enabled {
 		webServer := web.NewServer(storage, cfg.Web.Port)
 		
 		// Setup configuration API
 		configAPI := web.NewConfigAPI(*configPath, cfg)
+		configAPI.SetReloadFunc(reloadConfig)
 		webServer.SetConfigAPI(configAPI)
 		
 		go func() {

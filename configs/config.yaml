@@ -1,52 +1,61 @@
 monitoring:
-  interval: 30s        # Check every 30 seconds
-  timeout: 10s         # Request timeout
-  retries: 3           # Number of retries
-  workers: 5           # Concurrent workers
-
-# Websites to monitor
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    workers: 5
 websites:
-  - name: "Google"
-    url: "https://google.com"
-    method: "GET"
-    expected_status: 200
-    
-  - name: "GitHub"
-    url: "https://github.com"
-    method: "GET"
-    expected_status: 200
-
-# Notification settings
+    - name: Google
+      url: https://google.com
+      method: GET
+      headers: {}
+      expected_status: 200
+      check_content: ""
+      timeout: 10s
+    - name: GitHub
+      url: https://github.com
+      method: GET
+      headers: {}
+      expected_status: 200
+      check_content: ""
+      timeout: 10s
+    - name: Portfolio Website
+      url: https://www.ravikant.tech/
+      method: GET
+      headers: {}
+      expected_status: 200
+      check_content: ""
+      timeout: 10s
+    - name: Secondary Portfolio Website
+      url: https://ravikant.dev
+      method: GET
+      headers: {}
+      expected_status: 200
+      check_content: ""
+      timeout: 0s
 notifications:
-  email:
-    enabled: true
-    smtp_host: "smtp.gmail.com"
-    smtp_port: 587
-    username: ""
-    password: ""
-    from: "ospy-alerts@gmail.com"
-    to: ["rvikntchuhn@gmail.com"]
-    
-  telegram:
-    enabled: true
-    bot_token: ""
-    chat_id: ""
-
-# Storage configuration
+    email:
+        enabled: true
+        smtp_host: smtp.gmail.com
+        smtp_port: 587
+        username: rvikntchuhn@gmail.com
+        password: hxjioibpurrmcish
+        from: ospy-alerts@gmail.com
+        to:
+            - rvikntchuhn@gmail.com
+    telegram:
+        enabled: true
+        bottoken: 7946026092:AAHCRULsnm87GmO55-N5b80z9I0xwAN9BfM
+        chat_id: ""
 storage:
-  type: "sqlite"
-  path: "./data/ospy.db"
-  retention_days: 30
-
-# Web interface
+    type: sqlite
+    path: ./data/ospy.db
+    retention_days: 30
 web:
-  enabled: true
-  host: "0.0.0.0"
-  port: 8080
-
-# Logging
+    enabled: true
+    host: 0.0.0.0
+    port: 8080
 logging:
-  level: "info"
-  file: "./logs/ospy.log"
-  max_size: 100
-  max_backups: 5
+    level: info
+    file: ./logs/ospy.log
+    max_size: 100
+    max_backups: 5

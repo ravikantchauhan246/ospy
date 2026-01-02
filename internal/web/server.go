@@ -1,15 +1,20 @@
 package web
 
 import (
+	"embed"
 	"encoding/json"
 	"fmt"
 	"html/template"
+	"io/fs"
 	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/ravikantchauhan246/ospy/internal/storage"
 )
+
+//go:embed frontend/build/*
+var frontendFS embed.FS
 
 // Server provides a web interface
 type Server struct {
@@ -33,7 +38,10 @@ func (s *Server) SetConfigAPI(configAPI *ConfigAPI) {
 
 // Start starts the web server
 func (s *Server) Start() error {
-	http.HandleFunc("/", s.handleIndex)
+	// Serve React frontend (embedded or from filesystem)
+	frontendHandler := s.getFrontendHandler()
+	http.HandleFunc("/", frontendHandler)
+	
 	http.HandleFunc("/api/stats", s.handleStats)
 	http.HandleFunc("/api/logs", s.handleLogs)
 	
@@ -46,7 +54,49 @@ func (s *Server) Start() error {
 	return http.ListenAndServe(fmt.Sprintf(":%d", s.port), nil)
 }
 
-// handleIndex serves the main dashboard page
+// getFrontendHandler returns the appropriate handler for serving the frontend
+func (s *Server) getFrontendHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		// Try to serve embedded React build first
+		buildFS, err := fs.Sub(frontendFS, "frontend/build")
+		if err == nil {
+			// Serve embedded frontend
+			if r.URL.Path == "/" || r.URL.Path == "" {
+				// Serve index.html for root
+				data, readErr := fs.ReadFile(buildFS, "index.html")
+				if readErr == nil {
+					w.Header().Set("Content-Type", "text/html")
+					w.Write(data)
+					return
+				}
+			} else {
+				// Try to serve the requested file
+				path := r.URL.Path[1:] // Remove leading slash
+				if data, readErr := fs.ReadFile(buildFS, path); readErr == nil {
+					// Set appropriate content type
+					if len(path) > 3 && path[len(path)-3:] == ".js" {
+						w.Header().Set("Content-Type", "application/javascript")
+					} else if len(path) > 4 && path[len(path)-4:] == ".css" {
+						w.Header().Set("Content-Type", "text/css")
+					}
+					w.Write(data)
+					return
+				}
+				// If file not found, try serving index.html (for SPA routing)
+				if data, readErr := fs.ReadFile(buildFS, "index.html"); readErr == nil {
+					w.Header().Set("Content-Type", "text/html")
+					w.Write(data)
+					return
+				}
+			}
+		}
+		
+		// Fallback to original dashboard if React build not available
+		s.handleIndex(w, r)
+	}
+}
+
+// handleIndex serves the main dashboard page (original Go template fallback)
 func (s *Server) handleIndex(w http.ResponseWriter, r *http.Request) {
 	stats, err := s.storage.GetAllStats(24 * time.Hour)
 	if err != nil {

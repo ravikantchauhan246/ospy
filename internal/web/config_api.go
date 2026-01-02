@@ -23,6 +23,7 @@ type Website struct {
 type ConfigAPI struct {
 	configPath string
 	config     *config.Config
+	reloadFunc func() error
 }
 
 // NewConfigAPI creates a new configuration API handler
@@ -33,12 +34,18 @@ func NewConfigAPI(configPath string, cfg *config.Config) *ConfigAPI {
 	}
 }
 
+// SetReloadFunc sets the function to call when config needs reloading
+func (api *ConfigAPI) SetReloadFunc(fn func() error) {
+	api.reloadFunc = fn
+}
+
 // setupConfigRoutes sets up the configuration management routes
 func (s *Server) setupConfigRoutes(configAPI *ConfigAPI) {
 	// Enable CORS for all routes
 	http.HandleFunc("/api/config/websites", corsMiddleware(configAPI.handleWebsites))
 	http.HandleFunc("/api/config/websites/", corsMiddleware(configAPI.handleWebsiteByID))
 	http.HandleFunc("/api/config/settings", corsMiddleware(configAPI.handleSettings))
+	http.HandleFunc("/api/config/reload", corsMiddleware(configAPI.handleReload))
 }
 
 // corsMiddleware adds CORS headers
@@ -230,4 +237,29 @@ func (api *ConfigAPI) handleSettings(w http.ResponseWriter, r *http.Request) {
 // saveConfig saves the current configuration to file
 func (api *ConfigAPI) saveConfig() error {
 	return config.SaveConfig(api.config, api.configPath)
+}
+
+// handleReload reloads the configuration and restarts monitoring
+func (api *ConfigAPI) handleReload(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	if api.reloadFunc == nil {
+		http.Error(w, "Reload function not configured", http.StatusInternalServerError)
+		return
+	}
+
+	if err := api.reloadFunc(); err != nil {
+		http.Error(w, "Failed to reload configuration: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	json.NewEncoder(w).Encode(map[string]string{
+		"status":  "success",
+		"message": "Configuration reloaded successfully",
+	})
 }

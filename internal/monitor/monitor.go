@@ -93,3 +93,9 @@ func (m *Monitor) GetStats(websiteName string, duration time.Duration) (storage.
 func (m *Monitor) GetAllStats(duration time.Duration) ([]storage.WebsiteStats, error) {
 	return m.storage.GetAllStats(duration)
 }
+
+// UpdateWebsites dynamically updates the list of monitored websites
+func (m *Monitor) UpdateWebsites(websites []Website) {
+	m.scheduler.UpdateWebsites(websites)
+	log.Printf("Monitor: Updated website list (%d websites)", len(websites))
+}
